@@ -1,0 +1,33 @@
+@startuml
+left to right direction
+skinparam shadowing false
+actor Patient
+actor Staff
+actor "Public viewer" as Viewer
+actor "Arkesel SMS API" as Arkesel
+rectangle "Clinic Appointment Queue System" {
+  usecase "Register account" as Register
+  usecase "Book appointment" as Book
+  usecase "Cancel appointment" as Cancel
+  usecase "Check in" as CheckIn
+  usecase "View live queue" as View
+  usecase "Call next patient" as Call
+  usecase "Mark served or no-show" as Finish
+  usecase "Prioritise emergency" as Priority
+  usecase "Send SMS notification" as Notify
+}
+Patient --> Register
+Patient --> Book
+Patient --> Cancel
+Patient --> CheckIn
+Patient --> View
+Viewer --> View
+Staff --> Call
+Staff --> Finish
+Staff --> Priority
+Book ..> Notify : <<include>>
+CheckIn ..> Notify : <<include>>
+Call ..> Notify : <<include>>
+Finish ..> Notify : report link when served
+Notify --> Arkesel
+@enduml

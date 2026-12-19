@@ -1,0 +1,30 @@
+@startuml
+skinparam shadowing false
+actor Staff
+boundary "staff/dashboard.php" as Page
+control QueueService as Queue
+database MySQL as DB
+control SmsService as SMS
+participant "Arkesel SMS API" as Arkesel
+
+Staff -> Page : Call next patient
+Page -> Queue : callNext(staffId)
+Queue -> DB : Begin; select waiting entry by priority
+alt Patient waiting
+  Queue -> DB : Set called; commit
+  Queue -> SMS : Send your-turn alert
+  SMS -> DB : Record attempt
+  SMS -> Arkesel : POST SMS
+  Arkesel --> SMS : Acceptance or failure
+  SMS -> DB : Set queued or failed
+  opt Third patient in line needs an alert
+    Queue -> SMS : Send approaching-turn alert
+  end
+  Queue --> Page : Called entry
+  Page --> Staff : Show called queue number
+else Queue empty
+  Queue -> DB : Commit
+  Queue --> Page : No entry
+  Page --> Staff : Nobody is waiting
+end
+@enduml
