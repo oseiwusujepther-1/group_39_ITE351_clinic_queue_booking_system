@@ -96,5 +96,6 @@ See the [process model document](docs/02-process-model/process-model.md).
 3. Point the web-server document root at the `public/` directory. Do not expose `src/`, `config/`, `sql/`, or `storage/` through the web server.
 4. Create a MySQL/MariaDB database and import `sql/schema.sql`.
 5. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `BASE_URL` in the hosting environment. For live Arkesel SMS, set `SMS_DRIVER=arkesel`, `ARKESEL_API_KEY`, `ARKESEL_SENDER_ID`, and optionally `ARKESEL_SMS_ENDPOINT`. Use `SMS_DRIVER=log` only for local testing.
-6. Create the first admin with `php tools/create_staff.php <username> <password> "<Full Name>"`.
-7. Ensure `storage/patient-photos/` is writable by PHP and keep HTTPS enabled so secure session cookies are used.
+6. Confirm the configured database connection and imported tables with `php tools/check_database.php`.
+7. Create the first admin with `php tools/create_staff.php <username> <password> "<Full Name>"`.
+8. Ensure `storage/patient-photos/` is writable by PHP and keep HTTPS enabled so secure session cookies are used.
