@@ -2,7 +2,7 @@ RewriteEngine On
 
 RewriteRule ^(src|config|sql|storage|tools)(/|$) - [F,L,NC]
 
-RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteCond %{THE_REQUEST} \s/+public(/|\s) [NC]
 RewriteRule ^public(/|$) - [F,L,NC]
 
 RewriteCond %{ENV:REDIRECT_STATUS} ^$
