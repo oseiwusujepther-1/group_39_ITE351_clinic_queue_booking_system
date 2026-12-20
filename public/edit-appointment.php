@@ -40,25 +40,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (strlen($reason) > 255) $errors[] = 'Reason must be 255 characters or fewer.';
 
     if (!$errors) {
-        $count = $db->prepare("SELECT COUNT(*) FROM appointments WHERE service_id=? AND appointment_date=? AND status<>'cancelled' AND appointment_id<>?");
-        $count->execute([$serviceId, $date, $appointmentId]);
-        if ((int)$count->fetchColumn() >= (int)$service['daily_capacity']) {
-            $errors[] = 'That service is fully booked on this date.';
-        }
-    }
-
-    if (!$errors) {
         try {
-            $update = $db->prepare(
-                "UPDATE appointments SET service_id=?, appointment_date=?, slot_time=?, reason=?
-                 WHERE appointment_id=? AND patient_id=? AND status='booked'"
-            );
-            $update->execute([$serviceId, $date, $slot . ':00', $reason ?: null, $appointmentId, $patientId]);
+            withAppointmentCapacity($db, $serviceId, $date, $appointmentId, function () use ($db, $serviceId, $date, $slot, $reason, $appointmentId, $patientId): void {
+                $update = $db->prepare(
+                    "UPDATE appointments SET service_id=?, appointment_date=?, slot_time=?, reason=?
+                     WHERE appointment_id=? AND patient_id=? AND status='booked'"
+                );
+                $update->execute([$serviceId, $date, $slot . ':00', $reason ?: null, $appointmentId, $patientId]);
+            });
             flash('Appointment updated.', 'success');
             redirect('/dashboard.php');
         } catch (PDOException $e) {
             if ($e->getCode() === '23000') $errors[] = 'You already have an appointment at that time.';
             else throw $e;
+        } catch (RuntimeException $e) {
+            $errors[] = $e->getMessage();
         }
     }
 }

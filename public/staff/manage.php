@@ -91,25 +91,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (!preg_match('/^(?:0[8-9]|1[0-6]):[0-5][0-9]$/', $time) || !in_array(substr($time, 3, 2), ['00', '30'], true) || ($time > '16:30')) $errors[] = 'Choose a valid half-hour slot from 08:00 to 16:30.';
                     if (strlen($reason) > 255) $errors[] = 'Reason must be 255 characters or fewer.';
                     if (!$errors) {
-                        $capSt = $db->prepare("SELECT COUNT(*) FROM appointments WHERE service_id=? AND appointment_date=? AND status<>'cancelled' AND appointment_id<>?");
-                        $capSt->execute([$serviceId, $date, $id]);
-                        if ((int)$capSt->fetchColumn() >= (int)$capacity) $errors[] = 'That service is fully booked on this date.';
-                    }
-                    if (!$errors) {
-                        if ($id) {
-                            $update = $db->prepare("UPDATE appointments SET patient_id=?, service_id=?, appointment_date=?, slot_time=?, reason=? WHERE appointment_id=? AND status='booked'");
-                            $update->execute([$patientId, $serviceId, $date, $time . ':00', $reason ?: null, $id]);
-                            if ($update->rowCount() === 0) {
-                                $check = $db->prepare("SELECT COUNT(*) FROM appointments WHERE appointment_id=? AND status='booked'");
-                                $check->execute([$id]);
-                                if (!(int)$check->fetchColumn()) $errors[] = 'Only booked appointments can be edited.';
+                        withAppointmentCapacity($db, $serviceId, $date, $id, function () use ($db, $patientId, $serviceId, $date, $time, $reason, $id): void {
+                            if ($id) {
+                                $update = $db->prepare("UPDATE appointments SET patient_id=?, service_id=?, appointment_date=?, slot_time=?, reason=? WHERE appointment_id=? AND status='booked'");
+                                $update->execute([$patientId, $serviceId, $date, $time . ':00', $reason ?: null, $id]);
+                                if ($update->rowCount() === 0) {
+                                    $check = $db->prepare("SELECT COUNT(*) FROM appointments WHERE appointment_id=? AND status='booked'");
+                                    $check->execute([$id]);
+                                    if (!(int)$check->fetchColumn()) throw new RuntimeException('Only booked appointments can be edited.');
+                                }
+                            } else {
+                                $db->prepare("INSERT INTO appointments (patient_id, service_id, appointment_date, slot_time, reason) VALUES (?,?,?,?,?)")
+                                    ->execute([$patientId, $serviceId, $date, $time . ':00', $reason ?: null]);
                             }
-                            if (!$errors) flash('Appointment updated.', 'success');
-                        } else {
-                            $db->prepare("INSERT INTO appointments (patient_id, service_id, appointment_date, slot_time, reason) VALUES (?,?,?,?,?)")
-                                ->execute([$patientId, $serviceId, $date, $time . ':00', $reason ?: null]);
-                            flash('Appointment created.', 'success');
-                        }
+                        });
+                        flash($id ? 'Appointment updated.' : 'Appointment created.', 'success');
                     }
                 }
                 break;

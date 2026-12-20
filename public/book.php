@@ -24,15 +24,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!in_array($slot, $slots, true))           $errors[] = 'Pick a valid time slot.';
 
     if (!$errors) {
-        $c = $db->prepare("SELECT COUNT(*) FROM appointments WHERE service_id=? AND appointment_date=? AND status<>'cancelled'");
-        $c->execute([$serviceId, $date]);
-        if ((int)$c->fetchColumn() >= (int)$svc['daily_capacity']) $errors[] = 'That service is fully booked on this date.';
-    }
-
-    if (!$errors) {
         try {
-            $st = $db->prepare("INSERT INTO appointments (patient_id, service_id, appointment_date, slot_time, reason) VALUES (?,?,?,?,?)");
-            $st->execute([$_SESSION['patient_id'], $serviceId, $date, $slot, $reason ?: null]);
+            withAppointmentCapacity($db, $serviceId, $date, 0, function () use ($db, $serviceId, $date, $slot, $reason): void {
+                $st = $db->prepare("INSERT INTO appointments (patient_id, service_id, appointment_date, slot_time, reason) VALUES (?,?,?,?,?)");
+                $st->execute([$_SESSION['patient_id'], $serviceId, $date, $slot, $reason ?: null]);
+            });
 
             $p = $db->prepare("SELECT phone FROM patients WHERE patient_id=?");
             $p->execute([$_SESSION['patient_id']]);
@@ -49,6 +45,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (PDOException $e) {
             if ($e->getCode() === '23000') $errors[] = 'You already have a booking at that time.';
             else throw $e;
+        } catch (RuntimeException $e) {
+            $errors[] = $e->getMessage();
         }
     }
 }
