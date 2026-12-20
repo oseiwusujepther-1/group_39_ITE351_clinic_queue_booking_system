@@ -98,3 +98,16 @@ See the [process model document](docs/02-process-model/process-model.md).
 5. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `BASE_URL` in the hosting environment. For live Arkesel SMS, set `SMS_DRIVER=arkesel`, `ARKESEL_API_KEY`, `ARKESEL_SENDER_ID`, and optionally `ARKESEL_SMS_ENDPOINT`. Use `SMS_DRIVER=log` only for local testing.
 6. Create the first admin with `php tools/create_staff.php <username> <password> "<Full Name>"`.
 7. Ensure `storage/patient-photos/` is writable by PHP and keep HTTPS enabled so secure session cookies are used.
+
+## Testing
+
+Run the standalone SMS checks with `php tests/sms-service-test.php`.
+
+The patient and staff workflow test makes HTTP requests and writes test records. Use a **disposable MySQL instance**, never a production or shared database. Import `sql/schema.sql` into the instance; the test requires a fresh schema with no appointments. Start the PHP server with `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `BASE_URL`, and `SMS_DRIVER=log` configured for that instance. Then run:
+
+```sh
+TEST_BASE_URL=http://127.0.0.1:8000 TEST_DB_NAME=clinic_queue TEST_WORKFLOW_ALLOW_WRITES=1 \
+  DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=root php tests/workflow-test.php
+```
+
+Set `DB_PASS` if required. The server and test must point to the same database, and `TEST_BASE_URL` must match the server's `BASE_URL`. The test leaves its records behind; recreate the disposable database before rerunning it.
