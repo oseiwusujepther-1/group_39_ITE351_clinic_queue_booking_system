@@ -9,7 +9,7 @@ function csrf_token(): string {
 }
 function csrf_field(): string { return '<input type="hidden" name="csrf" value="' . csrf_token() . '">'; }
 function csrf_check(): void {
-    if (!hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
+    if (empty($_SESSION['csrf']) || !is_string($_POST['csrf'] ?? null) || !hash_equals($_SESSION['csrf'], $_POST['csrf'])) {
         http_response_code(419);
         exit('Invalid form token. Go back and try again.');
     }
@@ -26,6 +26,13 @@ function flash(?string $msg = null, string $type = 'info'): ?array {
 
 function require_patient(): void { if (empty($_SESSION['patient_id'])) redirect('/login.php'); }
 function require_staff(): void   { if (empty($_SESSION['staff_id']))   redirect('/staff/login.php'); }
+
+function valid_appointment_date(string $date, string $minDate, string $maxDate): bool
+{
+    return (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+        && checkdate((int)substr($date, 5, 2), (int)substr($date, 8, 2), (int)substr($date, 0, 4))
+        && $date >= $minDate && $date <= $maxDate;
+}
 
 function require_staff_role(PDO $db, array $roles): array
 {

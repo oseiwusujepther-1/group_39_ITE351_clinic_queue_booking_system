@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $ghanaCardNumber = strtoupper(preg_replace('/\s+/', '', $_POST['ghana_card_number'] ?? ''));
     $pass  = $_POST['password'] ?? '';
 
-    if ($name === '')                         $errors[] = 'Full name is required.';
+    if ($name === '' || strlen($name) > 100)  $errors[] = 'Enter your name (up to 100 characters).';
     if (!preg_match('/^0\d{9}$/', $phone))    $errors[] = 'Enter a 10-digit phone number starting with 0.';
     if (strlen($location) > 150)             $errors[] = 'Location must be 150 characters or fewer.';
     if ($ghanaCardNumber !== '' && !preg_match('/^GHA-\d{9}-\d$/', $ghanaCardNumber)) $errors[] = 'Enter a valid Ghana Card number (for example, GHA-123456789-0).';
@@ -39,7 +39,7 @@ require __DIR__ . '/partials/header.php';
   <form method="post" class="card card-body">
     <?= csrf_field() ?>
     <label class="form-label">Full name</label>
-    <input class="form-control mb-3" name="full_name" value="<?= e($_POST['full_name'] ?? '') ?>" required>
+    <input class="form-control mb-3" name="full_name" maxlength="100" value="<?= e($_POST['full_name'] ?? '') ?>" required>
     <label class="form-label">Phone (for SMS)</label>
     <input class="form-control mb-3" name="phone" placeholder="0244123456" value="<?= e($_POST['phone'] ?? '') ?>" required>
     <label class="form-label">Location (optional)</label>

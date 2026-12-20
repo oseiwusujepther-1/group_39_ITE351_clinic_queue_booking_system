@@ -11,9 +11,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $queue->checkIn($apptId, $pid);
             flash('You are checked in. See your position below.', 'success');
         } elseif (($_POST['action'] ?? '') === 'cancel') {
-            $db->prepare("UPDATE appointments SET status='cancelled' WHERE appointment_id=? AND patient_id=? AND status='booked'")
-               ->execute([$apptId, $pid]);
-            flash('Appointment cancelled.', 'warning');
+            $cancel = $db->prepare("UPDATE appointments SET status='cancelled' WHERE appointment_id=? AND patient_id=? AND status='booked'");
+            $cancel->execute([$apptId, $pid]);
+            if ($cancel->rowCount()) flash('Appointment cancelled.', 'warning');
+            else flash('Booked appointment not found.', 'danger');
         }
     } catch (RuntimeException $e) {
         flash($e->getMessage(), 'danger');

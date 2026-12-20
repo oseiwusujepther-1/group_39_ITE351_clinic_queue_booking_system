@@ -35,30 +35,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$service) $errors[] = 'Choose an available service.';
-    if ($date < $minDate || $date > $maxDate) $errors[] = 'Pick a date within the next 7 days.';
+    if (!valid_appointment_date($date, $minDate, $maxDate)) $errors[] = 'Pick a date within the next 7 days.';
     if (!in_array($slot, $slots, true)) $errors[] = 'Pick a valid time slot.';
+    elseif ($date === $minDate && $slot . ':00' < date('H:i:s')) $errors[] = 'Pick a time that has not passed.';
     if (strlen($reason) > 255) $errors[] = 'Reason must be 255 characters or fewer.';
 
     if (!$errors) {
-        $count = $db->prepare("SELECT COUNT(*) FROM appointments WHERE service_id=? AND appointment_date=? AND status<>'cancelled' AND appointment_id<>?");
-        $count->execute([$serviceId, $date, $appointmentId]);
-        if ((int)$count->fetchColumn() >= (int)$service['daily_capacity']) {
-            $errors[] = 'That service is fully booked on this date.';
-        }
-    }
-
-    if (!$errors) {
         try {
+            $db->beginTransaction();
+            $lock = $db->prepare("SELECT daily_capacity FROM services WHERE service_id=? AND is_active=1 FOR UPDATE");
+            $lock->execute([$serviceId]);
+            $capacity = $lock->fetchColumn();
+            if ($capacity === false) throw new RuntimeException('Choose an available service.');
+            $current = $db->prepare("SELECT appointment_id FROM appointments WHERE appointment_id=? AND patient_id=? AND status='booked' FOR UPDATE");
+            $current->execute([$appointmentId, $patientId]);
+            if (!$current->fetch()) throw new RuntimeException('Booked appointment not found.');
+            $count = $db->prepare("SELECT COUNT(*) FROM appointments WHERE service_id=? AND appointment_date=? AND status<>'cancelled' AND appointment_id<>?");
+            $count->execute([$serviceId, $date, $appointmentId]);
+            if ((int)$count->fetchColumn() >= (int)$capacity) throw new RuntimeException('That service is fully booked on this date.');
             $update = $db->prepare(
                 "UPDATE appointments SET service_id=?, appointment_date=?, slot_time=?, reason=?
                  WHERE appointment_id=? AND patient_id=? AND status='booked'"
             );
             $update->execute([$serviceId, $date, $slot . ':00', $reason ?: null, $appointmentId, $patientId]);
+            $db->commit();
             flash('Appointment updated.', 'success');
             redirect('/dashboard.php');
         } catch (PDOException $e) {
-            if ($e->getCode() === '23000') $errors[] = 'You already have an appointment at that time.';
+            if ($db->inTransaction()) $db->rollBack();
+            if (($e->errorInfo[1] ?? null) === 1062) $errors[] = 'You already have an appointment at that time.';
             else throw $e;
+        } catch (RuntimeException $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            $errors[] = $e->getMessage();
         }
     }
 }
@@ -74,7 +83,7 @@ require __DIR__ . '/partials/header.php';
     <input type="hidden" name="appointment_id" value="<?= $appointmentId ?>">
     <label class="form-label">Service</label>
     <select class="form-select mb-3" name="service_id" required>
-      <?php foreach ($services as $service): ?><option value="<?= (int)$service['service_id'] ?>" <?= (int)$appointment['service_id'] === (int)$service['service_id'] ? 'selected' : '' ?>><?= e($service['service_name']) ?></option><?php endforeach; ?>
+      <?php foreach ($services as $service): ?><option value="<?= (int)$service['service_id'] ?>" <?= (int)($_POST['service_id'] ?? $appointment['service_id']) === (int)$service['service_id'] ? 'selected' : '' ?>><?= e($service['service_name']) ?></option><?php endforeach; ?>
     </select>
     <label class="form-label">Date</label>
     <input class="form-control mb-3" type="date" name="appointment_date" min="<?= $minDate ?>" max="<?= $maxDate ?>" value="<?= e($_POST['appointment_date'] ?? $appointment['appointment_date']) ?>" required>
