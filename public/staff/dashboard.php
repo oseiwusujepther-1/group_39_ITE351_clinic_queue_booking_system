@@ -30,7 +30,7 @@ require __DIR__ . '/../partials/header.php';
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h3>Today's queue</h3>
   <div class="d-flex gap-2">
-    <a class="btn btn-outline-secondary" href="<?= BASE_URL ?>/staff/daily-report.php">Today's served report</a>
+    <a class="btn btn-outline-secondary" href="<?= BASE_URL ?>/staff/daily_report.php">Today's served report</a>
     <a class="btn btn-outline-success" href="<?= BASE_URL ?>/staff/manage.php">Manage records</a>
     <form method="post"><?= csrf_field() ?>
       <button name="action" value="call_next" class="btn btn-success btn-lg">Call next patient</button>
