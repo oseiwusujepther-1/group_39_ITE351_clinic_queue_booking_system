@@ -34,7 +34,7 @@ if (is_string($reportToken) && preg_match('/\A[a-f0-9]{48}\z/', $reportToken)) {
           <main class="patient-report">
             <h1>Open your patient report</h1>
             <p>This private report link expires <?= e($linkExpiresAt) ?>.</p>
-            <form method="post" action="<?= BASE_URL ?>/staff/patient-report.php">
+            <form method="post" action="<?= BASE_URL ?>/staff/patient_report.php">
               <?= csrf_field() ?>
               <input type="hidden" name="report_token" value="<?= e($reportToken) ?>">
               <button class="btn btn-success" type="submit">View report</button>

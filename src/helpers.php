@@ -9,7 +9,7 @@ function csrf_token(): string {
 }
 function csrf_field(): string { return '<input type="hidden" name="csrf" value="' . csrf_token() . '">'; }
 function csrf_check(): void {
-    if (!hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
+    if (empty($_SESSION['csrf']) || !is_string($_POST['csrf'] ?? null) || !hash_equals($_SESSION['csrf'], $_POST['csrf'])) {
         http_response_code(419);
         exit('Invalid form token. Go back and try again.');
     }
@@ -35,7 +35,7 @@ function require_staff_role(PDO $db, array $roles): array
     $staff = $st->fetch();
 
     if (!$staff || !(int)$staff['is_active']) {
-        unset($_SESSION['staff_id'], $_SESSION['staff_name']);
+        unset($_SESSION['staff_id'], $_SESSION['staff_name'], $_SESSION['staff_role']);
         redirect('/staff/login.php');
     }
     if (!in_array($staff['role'], $roles, true)) {

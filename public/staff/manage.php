@@ -203,29 +203,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $called = $queue->callNext((int)$_SESSION['staff_id']);
                     flash($called ? 'Next patient called.' : 'Nobody is waiting.', $called ? 'success' : 'info');
                 } elseif ($action === 'served' && $queueId) {
-                    $queueSt = $db->prepare("SELECT COUNT(*) FROM queue_entries WHERE queue_id=? AND status IN ('waiting','called')");
-                    $queueSt->execute([$queueId]);
-                    if (!(int)$queueSt->fetchColumn()) $errors[] = 'Only waiting or called patients can be marked as served.';
+                    $reportSent = $queue->markServed($queueId);
+                    if ($reportSent === null) $errors[] = 'Only waiting or called patients can be marked as served.';
                     else {
-                        $reportSent = $queue->markServed($queueId);
                         flash($reportSent
                             ? 'Patient marked as served. The report link is queued for SMS delivery.'
                             : 'Patient marked as served, but the report link SMS could not be queued.', $reportSent ? 'success' : 'warning');
                     }
                 } elseif ($action === 'no_show' && $queueId) {
-                    $queueSt = $db->prepare("SELECT COUNT(*) FROM queue_entries WHERE queue_id=? AND status IN ('waiting','called')");
-                    $queueSt->execute([$queueId]);
-                    if (!(int)$queueSt->fetchColumn()) $errors[] = 'Only waiting or called patients can be marked as no-show.';
+                    if (!$queue->markNoShow($queueId)) $errors[] = 'Only waiting or called patients can be marked as no-show.';
                     else {
-                        $queue->markNoShow($queueId);
                         flash('Patient marked as no-show; queue history was kept.', 'warning');
                     }
                 } elseif ($action === 'priority' && $queueId) {
-                    $queueSt = $db->prepare("SELECT COUNT(*) FROM queue_entries WHERE queue_id=? AND status='waiting' AND is_emergency=0");
-                    $queueSt->execute([$queueId]);
-                    if (!(int)$queueSt->fetchColumn()) $errors[] = 'Only non-priority waiting patients can be moved to priority.';
+                    if (!$queue->setEmergency($queueId, true)) $errors[] = 'Only non-priority waiting patients can be moved to priority.';
                     else {
-                        $queue->setEmergency($queueId, true);
                         flash('Patient moved to priority.', 'warning');
                     }
                 }
@@ -458,7 +450,7 @@ require __DIR__ . '/../partials/header.php';
     <tr>
       <?php if ($section === 'patients'): ?>
         <td><?= (int)$row['patient_id'] ?></td><td><?= e($row['full_name']) ?></td><td><?= e($row['phone']) ?></td><td><?= e($row['email'] ?? '') ?></td><td><?= $row['is_active'] ? 'Active' : 'Inactive' ?></td>
-        <td><a class="btn btn-sm btn-outline-success" href="<?= BASE_URL ?>/staff/patient-report.php?id=<?= (int)$row['patient_id'] ?>">Report</a> <a class="btn btn-sm btn-outline-success" href="<?= BASE_URL ?>/staff/manage.php?section=patients&edit=<?= (int)$row['patient_id'] ?>">Edit</a><?php if ($row['is_active']): ?><form method="post" class="d-inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$row['patient_id'] ?>"><button class="btn btn-sm btn-outline-danger" name="action" value="deactivate">Deactivate</button></form><?php endif; ?></td>
+        <td><a class="btn btn-sm btn-outline-success" href="<?= BASE_URL ?>/staff/patient_report.php?id=<?= (int)$row['patient_id'] ?>">Report</a> <a class="btn btn-sm btn-outline-success" href="<?= BASE_URL ?>/staff/manage.php?section=patients&edit=<?= (int)$row['patient_id'] ?>">Edit</a><?php if ($row['is_active']): ?><form method="post" class="d-inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$row['patient_id'] ?>"><button class="btn btn-sm btn-outline-danger" name="action" value="deactivate">Deactivate</button></form><?php endif; ?></td>
       <?php elseif ($section === 'appointments'): ?>
         <td><?= (int)$row['appointment_id'] ?></td><td><?= e($row['full_name']) ?></td><td><?= e($row['service_name']) ?></td><td><?= e($row['appointment_date']) ?></td><td><?= e(substr($row['slot_time'], 0, 5)) ?></td><td><?= e($row['status']) ?></td>
         <td><?php if ($row['status'] === 'booked'): ?><a class="btn btn-sm btn-outline-success" href="<?= BASE_URL ?>/staff/manage.php?section=appointments&edit=<?= (int)$row['appointment_id'] ?>">Edit</a><form method="post" class="d-inline"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$row['appointment_id'] ?>"><button class="btn btn-sm btn-outline-danger" name="action" value="cancel">Cancel</button></form><?php endif; ?></td>
