@@ -30,43 +30,53 @@ class QueueService
     public function checkIn(int $appointmentId, int $patientId): int
     {
         $today = date('Y-m-d');
-        for ($attempt = 0; ; $attempt++) {
-          $this->db->beginTransaction();
-          try {
-            $st = $this->db->prepare(
-                "SELECT * FROM appointments WHERE appointment_id=? AND patient_id=? FOR UPDATE"
-            );
-            $st->execute([$appointmentId, $patientId]);
-            $appt = $st->fetch();
+        $lockName = 'clinic_queue_' . md5((string)$this->db->query('SELECT DATABASE()')->fetchColumn()) . '_' . $today;
+        $lock = $this->db->prepare('SELECT GET_LOCK(?, 10)');
+        $lock->execute([$lockName]);
+        if ((int)$lock->fetchColumn() !== 1) throw new RuntimeException('Check-in is busy. Please try again.');
 
-            if (!$appt)                          throw new RuntimeException('Appointment not found.');
-            if ($appt['status'] !== 'booked')    throw new RuntimeException('This appointment cannot be checked in.');
-            if ($appt['appointment_date'] !== $today)
-                throw new RuntimeException('You can only check in on the day of your appointment.');
+        try {
+            for ($attempt = 0; ; $attempt++) {
+                $this->db->beginTransaction();
+                try {
+                    $st = $this->db->prepare(
+                        "SELECT * FROM appointments WHERE appointment_id=? AND patient_id=? FOR UPDATE"
+                    );
+                    $st->execute([$appointmentId, $patientId]);
+                    $appt = $st->fetch();
 
-            $n = $this->db->prepare(
-                "SELECT COALESCE(MAX(queue_number),0)+1 FROM queue_entries WHERE queue_date=? FOR UPDATE"
-            );
-            $n->execute([$today]);
-            $number = (int)$n->fetchColumn();
+                    if (!$appt)                          throw new RuntimeException('Appointment not found.');
+                    if ($appt['status'] !== 'booked')    throw new RuntimeException('This appointment cannot be checked in.');
+                    if ($appt['appointment_date'] !== $today)
+                        throw new RuntimeException('You can only check in on the day of your appointment.');
 
-            $ins = $this->db->prepare(
-                "INSERT INTO queue_entries (appointment_id, queue_date, queue_number) VALUES (?,?,?)"
-            );
-            $ins->execute([$appointmentId, $today, $number]);
-            $queueId = (int)$this->db->lastInsertId();
+                    $n = $this->db->prepare(
+                        "SELECT COALESCE(MAX(queue_number),0)+1 FROM queue_entries WHERE queue_date=? FOR UPDATE"
+                    );
+                    $n->execute([$today]);
+                    $number = (int)$n->fetchColumn();
 
-            $this->db->prepare("UPDATE appointments SET status='checked_in' WHERE appointment_id=?")
-                     ->execute([$appointmentId]);
-            $this->db->commit();
-            break;
-          } catch (Throwable $e) {
-            if ($this->db->inTransaction()) $this->db->rollBack();
-            if ($e instanceof PDOException && in_array((int)($e->errorInfo[1] ?? 0), [1062, 1205, 1213], true) && $attempt < 4) {
-                continue;
+                    $ins = $this->db->prepare(
+                        "INSERT INTO queue_entries (appointment_id, queue_date, queue_number) VALUES (?,?,?)"
+                    );
+                    $ins->execute([$appointmentId, $today, $number]);
+                    $queueId = (int)$this->db->lastInsertId();
+
+                    $this->db->prepare("UPDATE appointments SET status='checked_in' WHERE appointment_id=?")
+                             ->execute([$appointmentId]);
+                    $this->db->commit();
+                    break;
+                } catch (Throwable $e) {
+                    if ($this->db->inTransaction()) $this->db->rollBack();
+                    if ($e instanceof PDOException && in_array((int)($e->errorInfo[1] ?? 0), [1062, 1205, 1213], true) && $attempt < 4) {
+                        continue;
+                    }
+                    throw $e;
+                }
             }
-            throw $e;
-          }
+        } finally {
+            $release = $this->db->prepare('SELECT RELEASE_LOCK(?)');
+            $release->execute([$lockName]);
         }
 
         [$ahead, $wait] = $this->positionOf($queueId);

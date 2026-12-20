@@ -98,3 +98,11 @@ See the [process model document](docs/02-process-model/process-model.md).
 5. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `BASE_URL` in the hosting environment. For live Arkesel SMS, set `SMS_DRIVER=arkesel`, `ARKESEL_API_KEY`, `ARKESEL_SENDER_ID`, and optionally `ARKESEL_SMS_ENDPOINT`. Use `SMS_DRIVER=log` only for local testing.
 6. Create the first admin with `php tools/create_staff.php <username> <password> "<Full Name>"`.
 7. Ensure `storage/patient-photos/` is writable by PHP and keep HTTPS enabled so secure session cookies are used.
+
+## Testing
+Run `php tests/sms-service-test.php` for the SMS test. For queue integration tests, import `sql/schema.sql` into a separate, otherwise empty MySQL test instance, then run:
+
+```sh
+TEST_DB_DSN='mysql:host=127.0.0.1;port=3306;dbname=clinic_queue;charset=utf8mb4' \
+TEST_DB_USER='<test user>' TEST_DB_PASS='<test password>' php tests/queue-service-test.php
+```

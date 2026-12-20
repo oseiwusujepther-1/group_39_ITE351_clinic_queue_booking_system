@@ -45,6 +45,16 @@ try {
     } catch (RuntimeException $e) {
         check($e->getMessage() === 'Appointment not found.', 'Unexpected ownership error.');
     }
+    $db->prepare('UPDATE appointments SET appointment_date=? WHERE appointment_id=?')
+        ->execute([date('Y-m-d', strtotime('-1 day')), $appointmentIds[0]]);
+    try {
+        $queue->checkIn($appointmentIds[0], $patientIds[0]);
+        throw new RuntimeException('Check-in on another day must fail.');
+    } catch (RuntimeException $e) {
+        check($e->getMessage() === 'You can only check in on the day of your appointment.', 'Unexpected check-in date error.');
+    }
+    $db->prepare('UPDATE appointments SET appointment_date=? WHERE appointment_id=?')
+        ->execute([date('Y-m-d'), $appointmentIds[0]]);
     $first = $queue->checkIn($appointmentIds[0], $patientIds[0]);
     $second = $queue->checkIn($appointmentIds[1], $patientIds[1]);
     $third = $queue->checkIn($appointmentIds[2], $patientIds[2]);
