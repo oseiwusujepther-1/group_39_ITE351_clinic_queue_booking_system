@@ -2,6 +2,23 @@
 
 declare(strict_types=1);
 
+$smsDriver = strtolower(getenv('SMS_DRIVER') ?: 'arkesel');
+$smsApiKey = $smsDriver === 'somame'
+    ? (getenv('SOMAME_API_KEY') ?: '')
+    : ($smsDriver === 'arkesel'
+        ? (getenv('ARKESEL_API_KEY') ?: '')
+        : '');
+$smsSenderId = $smsDriver === 'somame'
+    ? (getenv('SOMAME_SENDER_ID') ?: 'Clinic')
+    : ($smsDriver === 'arkesel'
+        ? (getenv('ARKESEL_SENDER_ID') ?: 'Clinic')
+        : 'Clinic');
+$smsEndpoint = $smsDriver === 'somame'
+    ? (getenv('SOMAME_SMS_ENDPOINT') ?: 'https://smsapi.somame.net/v1/sms/send')
+    : ($smsDriver === 'arkesel'
+        ? (getenv('ARKESEL_SMS_ENDPOINT') ?: 'https://sms.arkesel.com/api/v2/sms/send')
+        : '');
+
 return [
     'db' => [
         'host' => getenv('DB_HOST') ?: '127.0.0.1',
@@ -13,10 +30,12 @@ return [
     ],
     'base_url' => getenv('BASE_URL') ?: 'http://localhost',
     'sms' => [
-        'driver' => getenv('SMS_DRIVER') ?: 'somame',
-        'api_key' => getenv('SOMAME_API_KEY') ?: '',
-        'sender_id' => getenv('SOMAME_SENDER_ID') ?: 'Clinic',
-        'endpoint' => getenv('SOMAME_SMS_ENDPOINT') ?: 'https://smsapi.somame.net/v1/sms/send',
-        'timeout' => (int)(getenv('SOMAME_TIMEOUT') ?: 15),
+        'driver' => $smsDriver,
+        'api_key' => $smsApiKey,
+        'sender_id' => $smsSenderId,
+        'endpoint' => $smsEndpoint,
+        'timeout' => (int)(getenv('SMS_TIMEOUT')
+            ?: getenv('SOMAME_TIMEOUT')
+            ?: 15),
     ],
 ];

@@ -4,6 +4,9 @@ if (!defined('BASE_URL')) {
     define('BASE_URL', $config['base_url'] ?? '/clinic_queue/public');
 }
 require_once __DIR__ . '/../src/helpers.php';
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
 
 $title = 'Clinic Appointment Queue';
 require_once __DIR__ . '/partials/header.php';
