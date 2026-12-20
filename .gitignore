@@ -1,3 +1,4 @@
 .env
 vendor/
 storage/patient-photos/*
+config/config.local.php

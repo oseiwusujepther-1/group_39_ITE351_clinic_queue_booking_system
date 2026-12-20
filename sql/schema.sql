@@ -1,8 +1,3 @@
--- Clinic Appointment Queue System: database schema (MySQL 8 / MariaDB)
-CREATE DATABASE IF NOT EXISTS clinic_queue
-  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE clinic_queue;
-
 -- Patients who book and join the queue
 CREATE TABLE patients (
   patient_id    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -10,7 +5,6 @@ CREATE TABLE patients (
   phone         VARCHAR(15)  NOT NULL UNIQUE,   -- used for SMS, e.g. 0244123456
   email         VARCHAR(120) NULL,
   location      VARCHAR(150) NULL,
-  ghana_card_number VARCHAR(15) NULL,
   password_hash VARCHAR(255) NOT NULL,          -- use password_hash() in PHP
   passport_photo VARCHAR(80) NULL,
   is_active     TINYINT(1) NOT NULL DEFAULT 1,

@@ -43,26 +43,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $phone = preg_replace('/\s+/', '', $_POST['phone'] ?? '');
                     $email = trim($_POST['email'] ?? '');
                     $location = trim($_POST['location'] ?? '');
-                    $ghanaCardNumber = strtoupper(preg_replace('/\s+/', '', $_POST['ghana_card_number'] ?? ''));
                     $password = $_POST['password'] ?? '';
                     if ($name === '' || strlen($name) > 100) $errors[] = 'Enter a patient name (up to 100 characters).';
                     if (!preg_match('/^0\d{9}$/', $phone)) $errors[] = 'Enter a 10-digit phone number starting with 0.';
                     if ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 120)) $errors[] = 'Enter a valid email address (up to 120 characters).';
                     if (strlen($location) > 150) $errors[] = 'Location must be 150 characters or fewer.';
-                    if ($ghanaCardNumber !== '' && !preg_match('/^GHA-\d{9}-\d$/', $ghanaCardNumber)) $errors[] = 'Enter a valid Ghana Card number (for example, GHA-123456789-0).';
                     if (!$id && strlen($password) < 6) $errors[] = 'New patient passwords must be at least 6 characters.';
                     if ($password !== '' && strlen($password) < 6) $errors[] = 'Passwords must be at least 6 characters.';
                     if (!$errors) {
                         if ($id) {
-                            $sql = 'UPDATE patients SET full_name=?, phone=?, email=?, location=?, ghana_card_number=?, is_active=1' . ($password !== '' ? ', password_hash=?' : '') . ' WHERE patient_id=?';
-                            $values = [$name, $phone, $email ?: null, $location ?: null, $ghanaCardNumber ?: null];
+                            $sql = 'UPDATE patients SET full_name=?, phone=?, email=?, location=?, is_active=1' . ($password !== '' ? ', password_hash=?' : '') . ' WHERE patient_id=?';
+                            $values = [$name, $phone, $email ?: null, $location ?: null];
                             if ($password !== '') $values[] = password_hash($password, PASSWORD_DEFAULT);
                             $values[] = $id;
                             $db->prepare($sql)->execute($values);
                             flash('Patient record updated and activated.', 'success');
                         } else {
-                            $db->prepare('INSERT INTO patients (full_name, phone, email, location, ghana_card_number, password_hash) VALUES (?,?,?,?,?,?)')
-                                ->execute([$name, $phone, $email ?: null, $location ?: null, $ghanaCardNumber ?: null, password_hash($password, PASSWORD_DEFAULT)]);
+                            $db->prepare('INSERT INTO patients (full_name, phone, email, location, password_hash) VALUES (?,?,?,?,?)')
+                                ->execute([$name, $phone, $email ?: null, $location ?: null, password_hash($password, PASSWORD_DEFAULT)]);
                             flash('Patient account created.', 'success');
                         }
                     }
@@ -311,7 +309,7 @@ if ($section === 'notifications') {
 
 if ($editId) {
     $tables = [
-        'patients' => ['SELECT patient_id AS id, full_name, phone, email, location, ghana_card_number, is_active FROM patients WHERE patient_id=?', true],
+        'patients' => ['SELECT patient_id AS id, full_name, phone, email, location, is_active FROM patients WHERE patient_id=?', true],
         'appointments' => ["SELECT appointment_id AS id, patient_id, service_id, appointment_date, TIME_FORMAT(slot_time,'%H:%i') AS slot_time, reason FROM appointments WHERE appointment_id=? AND status='booked'", false],
         'staff' => ['SELECT staff_id AS id, full_name, username, role, is_active FROM staff WHERE staff_id=?', false],
         'services' => ['SELECT service_id AS id, service_name, avg_minutes, daily_capacity, is_active FROM services WHERE service_id=?', false],
@@ -399,8 +397,7 @@ require __DIR__ . '/../partials/header.php';
         <div class="col-md-4"><label class="form-label">Email (optional)</label><input class="form-control" type="email" name="email" maxlength="120" value="<?= e($record['email'] ?? '') ?>"></div>
       </div>
       <div class="row g-2 mt-1">
-        <div class="col-md-6"><label class="form-label">Location (optional)</label><input class="form-control" name="location" maxlength="150" value="<?= e($record['location'] ?? '') ?>"></div>
-        <div class="col-md-6"><label class="form-label">Ghana Card Number (optional)</label><input class="form-control" name="ghana_card_number" maxlength="15" placeholder="GHA-123456789-0" value="<?= e($record['ghana_card_number'] ?? '') ?>"></div>
+        <div class="col-md-12"><label class="form-label">Location (optional)</label><input class="form-control" name="location" maxlength="150" value="<?= e($record['location'] ?? '') ?>"></div>
       </div>
       <label class="form-label mt-2">Password <?= $record ? '(leave blank to keep current)' : '' ?></label><input class="form-control" type="password" name="password" minlength="6" <?= $record ? '' : 'required' ?>>
     <?php elseif ($section === 'appointments'): ?>

@@ -55,7 +55,7 @@ if (is_string($reportToken) && preg_match('/\A[a-f0-9]{48}\z/', $reportToken)) {
 }
 
 $patientSt = $db->prepare(
-    'SELECT patient_id, full_name, phone, email, location, ghana_card_number, is_active, created_at
+    'SELECT patient_id, full_name, phone, email, location, is_active, created_at
      FROM patients WHERE patient_id=?'
 );
 $patientSt->execute([$patientId]);
@@ -91,6 +91,7 @@ header('Referrer-Policy: no-referrer');
 </head>
 <body class="clinic-app patient-report-page">
   <main class="patient-report">
+    <?php if (!empty($config['demo_mode'])): ?><p class="report-link-notice"><strong>DEMO ONLY:</strong> Do not enter real patient details or photos.</p><?php endif; ?>
     <div class="report-actions">
       <button class="btn btn-success" type="button" onclick="window.print()">Print / Save as PDF</button>
       <?php if (!$linkExpiresAt): ?><a class="btn btn-outline-secondary" href="<?= BASE_URL ?>/staff/manage.php?section=patients">Back to patients</a><?php endif; ?>
@@ -118,7 +119,6 @@ header('Referrer-Policy: no-referrer');
         <div><dt>Phone</dt><dd><?= e($patient['phone']) ?></dd></div>
         <div><dt>Email</dt><dd><?= e($patient['email'] ?: 'Not provided') ?></dd></div>
         <div><dt>Location</dt><dd><?= e($patient['location'] ?: 'Not provided') ?></dd></div>
-        <div><dt>Ghana Card Number</dt><dd><?= e($patient['ghana_card_number'] ?: 'Not provided') ?></dd></div>
         <div><dt>Account status</dt><dd><?= (int)$patient['is_active'] ? 'Active' : 'Inactive' ?></dd></div>
         <div><dt>Registered</dt><dd><?= e($patient['created_at']) ?></dd></div>
       </dl>

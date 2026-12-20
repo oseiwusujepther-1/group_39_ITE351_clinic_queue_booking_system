@@ -10,6 +10,9 @@
   <link href="<?= BASE_URL ?>/styles.css" rel="stylesheet">
 </head>
 <body class="clinic-app">
+<?php if (!empty($config['demo_mode'])): ?>
+<div class="alert alert-warning text-center rounded-0 mb-0"><strong>DEMO ONLY:</strong> Do not enter real patient details, phone numbers, or photos.</div>
+<?php endif; ?>
 <nav class="navbar navbar-expand navbar-dark clinic-navbar mb-4">
   <div class="container">
     <a class="navbar-brand" href="<?= BASE_URL ?>/">Clinic Queue</a>

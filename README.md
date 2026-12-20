@@ -95,6 +95,21 @@ See the [process model document](docs/02-process-model/process-model.md).
 2. Install PHP extensions `pdo_mysql`, `curl`, and `fileinfo`.
 3. Point the web-server document root at the `public/` directory. Do not expose `src/`, `config/`, `sql/`, or `storage/` through the web server.
 4. Create a MySQL/MariaDB database and import `sql/schema.sql`.
-5. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `BASE_URL` in the hosting environment. For live Arkesel SMS, set `SMS_DRIVER=arkesel`, `ARKESEL_API_KEY`, `ARKESEL_SENDER_ID`, and optionally `ARKESEL_SMS_ENDPOINT`. Use `SMS_DRIVER=log` only for local testing.
+5. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `BASE_URL` in the hosting environment. For live Arkesel SMS, set `SMS_DRIVER=arkesel`, `ARKESEL_API_KEY`, `ARKESEL_SENDER_ID`, and optionally `ARKESEL_SMS_ENDPOINT`. Use `SMS_DRIVER=log` for local testing or public demos.
 6. Create the first admin with `php tools/create_staff.php <username> <password> "<Full Name>"`.
 7. Ensure `storage/patient-photos/` is writable by PHP and keep HTTPS enabled so secure session cookies are used.
+
+For an existing database, back it up and run `sql/migrations/20261220_remove_ghana_card_number.sql` once. This permanently deletes saved Ghana Card numbers; do not run it on a fresh database created from the updated schema.
+
+Free shared hosting is suitable only for a demo with synthetic data. The system still stores names, phone numbers, appointment details, and optional visit reasons; removing the Ghana Card field does not make real patient data safe for a host without verified privacy, security, backups, and availability controls.
+
+### Free demo hosting on InfinityFree
+
+This deployment is for a public demonstration with synthetic data only. Do not enter real patient details or photos, use real phone numbers, or add SMS provider credentials. Free hosting may suspend sites and does not provide production-grade privacy or availability guarantees.
+
+1. Create a free InfinityFree site and a MySQL database in its control panel. Note the database host, database name, username, and password shown there.
+2. Upload the project folders `public/`, `src/`, `config/`, `sql/`, and `storage/` into `htdocs/`. Also copy `deploy/infinityfree/.htaccess` to `htdocs/.htaccess`. It serves the app from `public/` and blocks direct web requests to internal folders. Do not upload `.git/`, `tests/`, or real patient data.
+3. Copy `config/config.local.example.php` to `config/config.local.php` inside `htdocs/config/`. Fill in the database values from the control panel, the full HTTPS site URL as `BASE_URL`, and keep `SMS_DRIVER` set to `log`. This local config file is ignored by Git and its folder is blocked from direct web access by `.htaccess`.
+4. Import `sql/schema.sql` into the database using the host's phpMyAdmin. The schema creates tables in the selected database and seeds the service list.
+5. Create a demo admin in `staff` using phpMyAdmin. Generate a password hash locally with `php -r "echo password_hash('your-demo-password', PASSWORD_DEFAULT), PHP_EOL;"`, then insert a row with that hash and `role='admin'`. Never use a real clinic password.
+6. Confirm `storage/patient-photos/` is writable, enable the host's free HTTPS certificate, then test registration, login, booking, and queue management using invented names and numbers only.

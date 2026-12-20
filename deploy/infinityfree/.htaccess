@@ -1,0 +1,9 @@
+RewriteEngine On
+
+RewriteRule ^(src|config|sql|storage|tools)(/|$) - [F,L,NC]
+
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteRule ^public(/|$) - [F,L,NC]
+
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteRule ^(.*)$ public/$1 [L]
