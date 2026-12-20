@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$svc)                                    $errors[] = 'Choose a service.';
     if (!valid_appointment_date($date, $minDate, $maxDate)) $errors[] = 'Pick a date within the next 7 days.';
     if (!in_array($slot, $slots, true))           $errors[] = 'Pick a valid time slot.';
-    elseif ($date === $minDate && substr($slot, 0, 5) < date('H:i')) $errors[] = 'Pick a time that has not passed.';
+    elseif ($date === $minDate && $slot < date('H:i:s')) $errors[] = 'Pick a time that has not passed.';
     if (strlen($reason) > 255) $errors[] = 'Reason must be 255 characters or fewer.';
 
     if (!$errors) {

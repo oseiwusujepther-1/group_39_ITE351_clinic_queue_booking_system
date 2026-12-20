@@ -91,6 +91,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (!preg_match('/^(?:0[8-9]|1[0-6]):[0-5][0-9]$/', $time) || !in_array(substr($time, 3, 2), ['00', '30'], true) || ($time > '16:30')) $errors[] = 'Choose a valid half-hour slot from 08:00 to 16:30.';
                     if (strlen($reason) > 255) $errors[] = 'Reason must be 255 characters or fewer.';
                     if (!$errors) {
+                        $db->beginTransaction();
+                        $serviceSt = $db->prepare('SELECT daily_capacity FROM services WHERE service_id=? AND is_active=1 FOR UPDATE');
+                        $serviceSt->execute([$serviceId]);
+                        $capacity = $serviceSt->fetchColumn();
+                        if ($capacity === false) throw new RuntimeException('Choose an active service.');
                         $capSt = $db->prepare("SELECT COUNT(*) FROM appointments WHERE service_id=? AND appointment_date=? AND status<>'cancelled' AND appointment_id<>?");
                         $capSt->execute([$serviceId, $date, $id]);
                         if ((int)$capSt->fetchColumn() >= (int)$capacity) $errors[] = 'That service is fully booked on this date.';
@@ -110,6 +115,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 ->execute([$patientId, $serviceId, $date, $time . ':00', $reason ?: null]);
                             flash('Appointment created.', 'success');
                         }
+                    }
+                    if ($db->inTransaction()) {
+                        if ($errors) $db->rollBack();
+                        else $db->commit();
                     }
                 }
                 break;
@@ -269,12 +278,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
         }
     } catch (PDOException $e) {
+        if ($db->inTransaction()) $db->rollBack();
         if ($e->getCode() === '23000') {
             $errors[] = 'This change conflicts with an existing record or referenced history.';
         } else {
             throw $e;
         }
     } catch (RuntimeException $e) {
+        if ($db->inTransaction()) $db->rollBack();
         $errors[] = $e->getMessage();
     }
 

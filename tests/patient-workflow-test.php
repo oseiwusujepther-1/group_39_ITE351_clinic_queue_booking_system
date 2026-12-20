@@ -157,6 +157,38 @@ foreach ($requests as $client) curl_multi_remove_handle($multi, $client);
 curl_multi_close($multi);
 check((int)$db->query("SELECT COUNT(*) FROM appointments WHERE service_id=1 AND appointment_date='$raceDate' AND status<>'cancelled'")->fetchColumn() === 1, 'Concurrent bookings must not exceed capacity.');
 
+$username = 'test_staff_' . $id;
+$db->prepare('INSERT INTO staff (full_name, username, password_hash, role) VALUES (?,?,?,?)')
+    ->execute(['Test Staff', $username, password_hash('staffpass', PASSWORD_DEFAULT), 'admin']);
+$staff = client();
+post($staff, '/staff/login.php', ['username' => $username, 'password' => 'staffpass']);
+check(curl_getinfo($staff, CURLINFO_HTTP_CODE) === 302, 'Staff login should succeed.');
+$staffPath = '/staff/manage.php?section=appointments';
+$staffDate = date('Y-m-d', strtotime('+4 days'));
+$patientData = array_merge($booking, ['appointment_date' => $staffDate, 'csrf' => token($patient, '/book.php')]);
+$staffData = [
+    'action' => 'save', 'patient_id' => $otherId, 'service_id' => 1,
+    'appointment_date' => $staffDate, 'slot_time' => '09:00', 'csrf' => token($staff, $staffPath),
+];
+curl_setopt_array($patient, [CURLOPT_URL => $base . '/book.php', CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($patientData)]);
+curl_setopt_array($staff, [CURLOPT_URL => $base . $staffPath, CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($staffData)]);
+$multi = curl_multi_init();
+curl_multi_add_handle($multi, $patient);
+curl_multi_add_handle($multi, $staff);
+do {
+    curl_multi_exec($multi, $running);
+    if ($running) curl_multi_select($multi, 1);
+} while ($running);
+curl_multi_remove_handle($multi, $patient);
+curl_multi_remove_handle($multi, $staff);
+curl_multi_close($multi);
+check((int)$db->query("SELECT COUNT(*) FROM appointments WHERE service_id=1 AND appointment_date='$staffDate' AND status<>'cancelled'")->fetchColumn() === 1, 'Staff and patient bookings must share the capacity limit.');
+$body = post($staff, $staffPath, [
+    'action' => 'save', 'id' => $otherAppointmentId, 'patient_id' => $otherId,
+    'service_id' => 1, 'appointment_date' => $fullDate, 'slot_time' => '10:00',
+]);
+check(str_contains($body, 'fully booked'), 'Staff edits must respect daily capacity.');
+
 post($patient, '/profile.php', ['action' => 'deactivate', 'current_password' => 'secret3']);
 check(curl_getinfo($patient, CURLINFO_HTTP_CODE) === 302, 'Deactivation should succeed.');
 $body = post(client(), '/login.php', ['phone' => $phone, 'password' => 'secret3']);
