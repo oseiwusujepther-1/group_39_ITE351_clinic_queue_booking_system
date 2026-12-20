@@ -49,8 +49,9 @@ CREATE TABLE appointments (
   created_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_appt_patient FOREIGN KEY (patient_id) REFERENCES patients(patient_id),
   CONSTRAINT fk_appt_service FOREIGN KEY (service_id) REFERENCES services(service_id),
-  -- a patient cannot book the same slot twice
-  UNIQUE KEY uq_patient_slot (patient_id, appointment_date, slot_time),
+  -- cancelled appointments retain their history without reserving the slot
+  active_slot_time TIME GENERATED ALWAYS AS (CASE WHEN status <> 'cancelled' THEN slot_time ELSE NULL END) STORED,
+  UNIQUE KEY uq_patient_slot (patient_id, appointment_date, active_slot_time),
   INDEX idx_appt_date (appointment_date, service_id, status)
 ) ENGINE=InnoDB;
 

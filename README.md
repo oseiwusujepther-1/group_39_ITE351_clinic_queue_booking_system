@@ -98,3 +98,7 @@ See the [process model document](docs/02-process-model/process-model.md).
 5. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `BASE_URL` in the hosting environment. For live Arkesel SMS, set `SMS_DRIVER=arkesel`, `ARKESEL_API_KEY`, `ARKESEL_SENDER_ID`, and optionally `ARKESEL_SMS_ENDPOINT`. Use `SMS_DRIVER=log` only for local testing.
 6. Create the first admin with `php tools/create_staff.php <username> <password> "<Full Name>"`.
 7. Ensure `storage/patient-photos/` is writable by PHP and keep HTTPS enabled so secure session cookies are used.
+
+Existing installations created before cancelled-slot rebooking was added should apply `sql/migrate-cancelled-slots.sql` once to their configured database. New installations importing the current schema do not need this migration.
+
+The patient workflow integration test requires a **fresh disposable database** imported from `sql/schema.sql` and a running PHP server configured with that database, `SMS_DRIVER=log`, and a matching `BASE_URL`. Set the same `DB_*` variables for the test, then run `PATIENT_TEST_DB_DISPOSABLE=1 PATIENT_TEST_BASE_URL=http://localhost:8000 php tests/patient-workflow-test.php`. The test writes patient and appointment records and changes service capacity; do not run it against real data. To exercise concurrent requests with PHP's development server, start it with `PHP_CLI_SERVER_WORKERS=4`.
