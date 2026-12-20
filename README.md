@@ -36,7 +36,7 @@ Later (out of scope for now):
 | Name | GitHub | Role (weeks 1-3) |
 |------|--------|------------------|
 |Osei-wusu Jepther| @oseiwusujepther-1 | Project manager  |
-|                 |  | Lead developer   |
+|Peprah Aikins    |@peprahaikins01| Lead developer   |
 |Derrick frimpong |dfrimpong784-ops | Documentation lead |
 |Hilda Kwakye     | hildakwakye         | Tester           |
 
