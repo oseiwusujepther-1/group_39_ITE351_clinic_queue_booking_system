@@ -18,13 +18,13 @@
       <?php if (!empty($_SESSION['patient_id'])): ?>
         <a class="nav-link" href="<?= BASE_URL ?>/dashboard.php">My appointments</a>
         <a class="nav-link" href="<?= BASE_URL ?>/profile.php">My profile</a>
-        <a class="nav-link" href="<?= BASE_URL ?>/logout.php">Logout</a>
+        <form method="post" action="<?= BASE_URL ?>/logout.php"><?= csrf_field() ?><button class="nav-link border-0 bg-transparent" type="submit">Logout</button></form>
       <?php elseif (!empty($_SESSION['staff_id'])): ?>
         <a class="nav-link" href="<?= BASE_URL ?>/staff/dashboard.php">Staff dashboard</a>
         <?php if (($_SESSION['staff_role'] ?? '') === 'admin'): ?>
           <a class="nav-link" href="<?= BASE_URL ?>/staff/manage.php">Manage records</a>
         <?php endif; ?>
-        <a class="nav-link" href="<?= BASE_URL ?>/logout.php">Logout</a>
+        <form method="post" action="<?= BASE_URL ?>/logout.php"><?= csrf_field() ?><button class="nav-link border-0 bg-transparent" type="submit">Logout</button></form>
       <?php else: ?>
         <a class="nav-link" href="<?= BASE_URL ?>/login.php">Patient login</a>
         <a class="nav-link" href="<?= BASE_URL ?>/staff/login.php">Staff</a>

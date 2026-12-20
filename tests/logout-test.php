@@ -99,11 +99,21 @@ try {
         check($status === 200 && preg_match('/name="csrf" value="([^"]+)"/', $body, $match) === 1, "$role login form failed.");
         [$status, $headers] = $request($login, $cookie, ['csrf' => $match[1]] + $credentials);
         check($status === 302 && in_array('Location: ' . $baseUrl . $dashboard, $headers, true), "$role login failed.");
-        [$status] = $request($dashboard, $cookie);
-        check($status === 200, "$role dashboard was not accessible after login.");
+        [$status, , $body] = $request($dashboard, $cookie);
+        check($status === 200 && preg_match('/name="csrf" value="([^"]+)"/', $body, $match) === 1,
+            "$role dashboard was not accessible after login.");
+        $logoutToken = $match[1];
         $oldCookie = $cookie;
 
         [$status, $headers] = $request('/logout.php', $cookie);
+        check($status === 405 && in_array('Allow: POST', $headers, true), "$role logout accepted a GET request.");
+        [$status] = $request('/logout.php', $cookie, []);
+        check($status === 419, "$role logout accepted a missing CSRF token.");
+        [$status] = $request('/logout.php', $cookie, ['csrf' => 'invalid']);
+        check($status === 419, "$role logout accepted an invalid CSRF token.");
+        [$status] = $request($dashboard, $cookie);
+        check($status === 200, "$role was logged out by a rejected request.");
+        [$status, $headers] = $request('/logout.php', $cookie, ['csrf' => $logoutToken]);
         check($status === 302 && in_array('Location: ' . $baseUrl . '/', $headers, true), "$role logout failed.");
         check($cookie !== '' && $cookie !== $oldCookie, "$role logout did not replace the session cookie.");
         [$status, , $body] = $request('/', $cookie);
@@ -122,6 +132,9 @@ try {
         [$status, $headers] = $request($login, $cookie, ['csrf' => $match[1]] + $credentials);
         check($status === 302 && in_array('Location: ' . $baseUrl . $dashboard, $headers, true), "$role could not log in again.");
     }
+    $anonymousCookie = '';
+    [$status] = $request('/logout.php', $anonymousCookie, []);
+    check($status === 419, 'Logout accepted a missing CSRF token in a new session.');
     echo "Logout tests passed.\n";
 } finally {
     if (is_resource($server)) {
