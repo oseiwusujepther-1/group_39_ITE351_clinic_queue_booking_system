@@ -98,3 +98,6 @@ See the [process model document](docs/02-process-model/process-model.md).
 5. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `BASE_URL` in the hosting environment. For live Arkesel SMS, set `SMS_DRIVER=arkesel`, `ARKESEL_API_KEY`, `ARKESEL_SENDER_ID`, and optionally `ARKESEL_SMS_ENDPOINT`. Use `SMS_DRIVER=log` only for local testing.
 6. Create the first admin with `php tools/create_staff.php <username> <password> "<Full Name>"`.
 7. Ensure `storage/patient-photos/` is writable by PHP and keep HTTPS enabled so secure session cookies are used.
+
+### Booking capacity regression test
+With the schema imported into a test MySQL/MariaDB database and `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS` configured, run `php tests/appointment-capacity-test.php`. The test creates and removes its own fixtures and starts multiple PHP processes to verify that simultaneous bookings cannot exceed daily capacity. It requires `pdo_mysql` and `proc_open`.
