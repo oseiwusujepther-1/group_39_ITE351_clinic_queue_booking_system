@@ -43,6 +43,13 @@ class SmsService
             $internationalPhone = self::toInternational($phone);
             if (($this->cfg['driver'] ?? '') === 'log') {
                 $status = 'queued';
+                $ok = true;
+            } elseif (($this->cfg['driver'] ?? '') === 'arkesel') {
+                [$ok, $ref] = $this->viaArkesel(
+                    $internationalPhone,
+                    $message
+                );
+                $status = $ok ? 'sent' : 'failed';
             } elseif (($this->cfg['driver'] ?? '') === 'somame') {
                 [$ok, $ref] = $this->viaSomame(
                     substr($internationalPhone, 1),
@@ -64,6 +71,85 @@ class SmsService
     }
 
     /** @return array{bool, ?string} */
+    private function viaArkesel(string $to, string $message): array
+    {
+        $apiKey = trim((string)($this->cfg['api_key'] ?? ''));
+        $senderId = trim((string)($this->cfg['sender_id'] ?? ''));
+        $endpoint = trim((string)($this->cfg['endpoint'] ?? ''));
+        if ($apiKey === '' || $senderId === '') {
+            error_log('[SmsService] ARKESEL_API_KEY or ARKESEL_SENDER_ID is not configured.');
+            return [false, null];
+        }
+        if (!function_exists('curl_init')) {
+            error_log('[SmsService] The PHP cURL extension is required to send SMS.');
+            return [false, null];
+        }
+
+        $ch = curl_init($endpoint);
+        if ($ch === false) {
+            error_log('[SmsService] Could not initialize the Arkesel request.');
+            return [false, null];
+        }
+
+        $payload = json_encode([
+            'sender' => $senderId,
+            'message' => $message,
+            'recipients' => [$to],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($payload === false) {
+            curl_close($ch);
+            error_log('[SmsService] Could not encode the Arkesel request.');
+            return [false, null];
+        }
+
+        $configured = curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => max(1, (int)($this->cfg['timeout'] ?? 15)),
+            CURLOPT_HTTPHEADER => [
+                'Accept: application/json',
+                'Content-Type: application/json',
+                'api-key: ' . $apiKey,
+            ],
+            CURLOPT_POSTFIELDS => $payload,
+        ]);
+        if (!$configured) {
+            curl_close($ch);
+            error_log('[SmsService] Could not configure the Arkesel request.');
+            return [false, null];
+        }
+
+        $body = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($body === false) {
+            error_log('[SmsService] Arkesel transport error: ' . $curlError);
+            return [false, null];
+        }
+
+        $data = json_decode($body, true);
+        if ($code < 200 || $code >= 300 || !is_array($data)) {
+            error_log('[SmsService] Arkesel rejected the SMS request (HTTP ' . $code . ').');
+            return [false, null];
+        }
+
+        $success = ($data['status'] ?? null) === 'success'
+            || ($data['success'] ?? null) === true
+            || (isset($data['code']) && (int)$data['code'] === 100);
+        if (!$success) {
+            error_log('[SmsService] Arkesel rejected the SMS request (HTTP ' . $code . ').');
+            return [false, null];
+        }
+        $reference = $data['message_id']
+            ?? $data['messageId']
+            ?? $data['id']
+            ?? ($data['data']['message_id'] ?? null);
+        return [true, is_scalar($reference) ? substr((string)$reference, 0, 100) : null];
+    }
+
     private function viaSomame(string $to, string $message): array
     {
         $apiKey = trim((string)($this->cfg['api_key'] ?? ''));

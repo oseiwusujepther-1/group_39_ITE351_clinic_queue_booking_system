@@ -1,0 +1,32 @@
+@startuml
+skinparam shadowing false
+control QueueService as Queue
+database MySQL as DB
+control SmsService as SMS
+participant "Arkesel SMS API" as Arkesel
+boundary "dashboard.php" as Page
+actor Patient
+
+Queue -> SMS : Send check-in queue update
+SMS -> DB : Insert notification attempt
+SMS -> SMS : Normalize recipient phone
+alt Valid phone and configured provider
+  SMS -> Arkesel : POST sender, message and recipient
+  alt Provider accepts recipient
+    Arkesel --> SMS : Success and message ID
+    SMS -> DB : Record queued and provider reference
+  else Request failure or rejection
+    Arkesel --> SMS : Error or no accepted recipient
+    SMS -> DB : Record failed
+  end
+else Invalid phone or missing configuration
+  SMS -> DB : Record failed
+end
+SMS --> Queue : Result
+Queue --> Page : queueId
+Page --> Patient : Show queue number and wait estimate
+note right of SMS
+Queued means accepted by Arkesel.
+Delivery callbacks are not implemented.
+end note
+@enduml

@@ -1,0 +1,26 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName Arial
+top to bottom direction
+actor "Patient / staff / public viewer" as Browser
+component "PHP pages" as Pages
+component "QueueService" as Queue
+component "SmsService" as SMS
+database "MySQL / MariaDB" as DB
+component "Arkesel SMS API" as Arkesel
+
+Browser --> Pages
+Pages --> Queue : queue actions
+Pages --> SMS : booking confirmation
+Pages --> DB : application data
+Queue --> DB : queue data
+Queue --> SMS : queue alerts / report link
+SMS --> DB : notification attempt and status
+SMS --> Arkesel : HTTPS POST /api/v2/sms/send
+
+note right of Arkesel
+API key and approved sender ID
+are configured outside source control.
+Provider acceptance is not delivery.
+end note
+@enduml

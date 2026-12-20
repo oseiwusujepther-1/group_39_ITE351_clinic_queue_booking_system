@@ -1,0 +1,47 @@
+@startuml
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+class Pages {
+  book.php
+  dashboard.php
+  staff/dashboard.php
+}
+class QueueService {
+  -db: PDO
+  -sms: SmsService
+  {static} +estimateWait(peopleAhead, avgMinutes): int
+  {static} +sortQueue(entries): array
+  +checkIn(appointmentId, patientId): int
+  +callNext(staffId): ?array
+  +markServed(queueId): bool
+  +markNoShow(queueId): void
+  +setEmergency(queueId, flag): void
+  +todayQueue(): array
+}
+class SmsService {
+  -db: PDO
+  -cfg: array
+  {static} +toInternational(phone): string
+  +send(patientId, phone, type, message, queueId): bool
+  -viaArkesel(to, message): array
+}
+class Database {
+  +connect(config): PDO
+}
+class "Arkesel SMS API" as Arkesel <<external>>
+class Notification {
+  patient_id
+  queue_id
+  type
+  message
+  delivery_status
+  provider_ref
+}
+Pages --> QueueService : uses
+Pages --> SmsService : uses
+QueueService --> SmsService : notifies through
+Pages ..> Database : connects through
+QueueService ..> Database : reads / writes
+SmsService --> Notification : records
+SmsService --> Arkesel : HTTPS POST
+@enduml

@@ -36,9 +36,9 @@ Later (out of scope for now):
 | Name | GitHub | Role (weeks 1-3) |
 |------|--------|------------------|
 |Osei-wusu Jepther| @oseiwusujepther-1 | Project manager  |
-|Peprah Aikins|  @peprahaikins01| Lead developer   |
-|Hilda Kwakye     | hildakwakye         | Tester           |
-|                    |               | Documentation lead |
+|Peprah Aikins    |@peprahaikins01| Lead developer   |
+|Derrick frimpong |@dfrimpong784-ops | Documentation lead |
+|Hilda Kwakye     | @hildakwakye         | Tester           |
 
 ## Process model: Agile Scrum
 
@@ -91,10 +91,10 @@ See the [process model document](docs/02-process-model/process-model.md).
 | docs/04-uml | UML diagrams, including the system overview architecture diagram |
 
 ## How to run
-To be completed when the first working increment is available.
-
-1. Clone the repository.
-2. Install the required dependencies.
-3. Configure the environment variables and database connection.
-4. Run the backend and frontend services.
-5. Open the application in the browser to use the clinic booking system.
+1. Clone the repository on a host with PHP 8.1 or newer.
+2. Install PHP extensions `pdo_mysql`, `curl`, and `fileinfo`.
+3. Point the web-server document root at the `public/` directory. Do not expose `src/`, `config/`, `sql/`, or `storage/` through the web server.
+4. Create a MySQL/MariaDB database and import `sql/schema.sql`.
+5. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `BASE_URL` in the hosting environment. For live Arkesel SMS, set `SMS_DRIVER=arkesel`, `ARKESEL_API_KEY`, `ARKESEL_SENDER_ID`, and optionally `ARKESEL_SMS_ENDPOINT`. Use `SMS_DRIVER=log` only for local testing.
+6. Create the first admin with `php tools/create_staff.php <username> <password> "<Full Name>"`.
+7. Ensure `storage/patient-photos/` is writable by PHP and keep HTTPS enabled so secure session cookies are used.
