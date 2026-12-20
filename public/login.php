@@ -31,13 +31,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $placeholders = implode(',', array_fill(0, count($phone_variants), '?'));
     $st = $db->prepare("SELECT * FROM patients WHERE phone IN ($placeholders) AND is_active=1");
     $st->execute($phone_variants);
-    $p = $st->fetch();
-
-    if ($p && password_verify($password, $p['password_hash'])) {
-        session_regenerate_id(true);
-        $_SESSION['patient_id'] = (int)$p['patient_id'];
-        $_SESSION['patient_name'] = $p['full_name'];
-        redirect('/dashboard.php');
+    while ($p = $st->fetch()) {
+        if (password_verify($password, $p['password_hash'])) {
+            session_regenerate_id(true);
+            $_SESSION['patient_id'] = (int)$p['patient_id'];
+            $_SESSION['patient_name'] = $p['full_name'];
+            redirect('/dashboard.php');
+        }
     }
     $error = 'Wrong phone number or password.';
 }
