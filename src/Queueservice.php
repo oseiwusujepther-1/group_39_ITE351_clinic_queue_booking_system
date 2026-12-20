@@ -192,7 +192,7 @@ class QueueService
         );
         $insert->execute([(int)$patient['patient_id'], hash('sha256', $token), $expiresAt]);
 
-        $url = rtrim($this->publicUrl, '/') . '/staff/patient-report.php?token=' . rawurlencode($token);
+        $url = rtrim($this->publicUrl, '/') . '/staff/patient_report.php?token=' . rawurlencode($token);
         $message = "Clinic: your visit report is ready. Open and print/save as PDF within 7 days: $url";
         return $this->sms->send((int)$patient['patient_id'], $patient['phone'], 'report_link', $message, $queueId);
     }
