@@ -30,37 +30,53 @@ class QueueService
     public function checkIn(int $appointmentId, int $patientId): int
     {
         $today = date('Y-m-d');
-        $this->db->beginTransaction();
+        $lockName = 'clinic_queue_' . md5((string)$this->db->query('SELECT DATABASE()')->fetchColumn()) . '_' . $today;
+        $lock = $this->db->prepare('SELECT GET_LOCK(?, 10)');
+        $lock->execute([$lockName]);
+        if ((int)$lock->fetchColumn() !== 1) throw new RuntimeException('Check-in is busy. Please try again.');
+
         try {
-            $st = $this->db->prepare(
-                "SELECT * FROM appointments WHERE appointment_id=? AND patient_id=? FOR UPDATE"
-            );
-            $st->execute([$appointmentId, $patientId]);
-            $appt = $st->fetch();
+            for ($attempt = 0; ; $attempt++) {
+                $this->db->beginTransaction();
+                try {
+                    $st = $this->db->prepare(
+                        "SELECT * FROM appointments WHERE appointment_id=? AND patient_id=? FOR UPDATE"
+                    );
+                    $st->execute([$appointmentId, $patientId]);
+                    $appt = $st->fetch();
 
-            if (!$appt)                          throw new RuntimeException('Appointment not found.');
-            if ($appt['status'] !== 'booked')    throw new RuntimeException('This appointment cannot be checked in.');
-            if ($appt['appointment_date'] !== $today)
-                throw new RuntimeException('You can only check in on the day of your appointment.');
+                    if (!$appt)                          throw new RuntimeException('Appointment not found.');
+                    if ($appt['status'] !== 'booked')    throw new RuntimeException('This appointment cannot be checked in.');
+                    if ($appt['appointment_date'] !== $today)
+                        throw new RuntimeException('You can only check in on the day of your appointment.');
 
-            $n = $this->db->prepare(
-                "SELECT COALESCE(MAX(queue_number),0)+1 FROM queue_entries WHERE queue_date=? FOR UPDATE"
-            );
-            $n->execute([$today]);
-            $number = (int)$n->fetchColumn();
+                    $n = $this->db->prepare(
+                        "SELECT COALESCE(MAX(queue_number),0)+1 FROM queue_entries WHERE queue_date=? FOR UPDATE"
+                    );
+                    $n->execute([$today]);
+                    $number = (int)$n->fetchColumn();
 
-            $ins = $this->db->prepare(
-                "INSERT INTO queue_entries (appointment_id, queue_date, queue_number) VALUES (?,?,?)"
-            );
-            $ins->execute([$appointmentId, $today, $number]);
-            $queueId = (int)$this->db->lastInsertId();
+                    $ins = $this->db->prepare(
+                        "INSERT INTO queue_entries (appointment_id, queue_date, queue_number) VALUES (?,?,?)"
+                    );
+                    $ins->execute([$appointmentId, $today, $number]);
+                    $queueId = (int)$this->db->lastInsertId();
 
-            $this->db->prepare("UPDATE appointments SET status='checked_in' WHERE appointment_id=?")
-                     ->execute([$appointmentId]);
-            $this->db->commit();
-        } catch (Throwable $e) {
-            if ($this->db->inTransaction()) $this->db->rollBack();
-            throw $e;
+                    $this->db->prepare("UPDATE appointments SET status='checked_in' WHERE appointment_id=?")
+                             ->execute([$appointmentId]);
+                    $this->db->commit();
+                    break;
+                } catch (Throwable $e) {
+                    if ($this->db->inTransaction()) $this->db->rollBack();
+                    if ($e instanceof PDOException && in_array((int)($e->errorInfo[1] ?? 0), [1062, 1205, 1213], true) && $attempt < 4) {
+                        continue;
+                    }
+                    throw $e;
+                }
+            }
+        } finally {
+            $release = $this->db->prepare('SELECT RELEASE_LOCK(?)');
+            $release->execute([$lockName]);
         }
 
         [$ahead, $wait] = $this->positionOf($queueId);
@@ -122,18 +138,19 @@ class QueueService
         return $next;
     }
 
-    public function markServed(int $queueId): bool
+    public function markServed(int $queueId): ?bool
     {
-        if (!$this->finish($queueId, 'served', 'completed')) return false;
+        if (!$this->finish($queueId, 'served', 'completed')) return null;
         return $this->sendPatientReportLink($queueId);
     }
 
-    public function markNoShow(int $queueId): void { $this->finish($queueId, 'no_show', 'no_show'); }
+    public function markNoShow(int $queueId): bool { return $this->finish($queueId, 'no_show', 'no_show'); }
 
-    public function setEmergency(int $queueId, bool $flag): void
+    public function setEmergency(int $queueId, bool $flag): bool
     {
-        $this->db->prepare("UPDATE queue_entries SET is_emergency=? WHERE queue_id=? AND status='waiting'")
-                 ->execute([$flag ? 1 : 0, $queueId]);
+        $st = $this->db->prepare("UPDATE queue_entries SET is_emergency=? WHERE queue_id=? AND status='waiting' AND is_emergency<>?");
+        $st->execute([$flag ? 1 : 0, $queueId, $flag ? 1 : 0]);
+        return $st->rowCount() > 0;
     }
 
     /** Today's active queue (waiting + called) with patient and service details, in calling order. */
@@ -158,16 +175,26 @@ class QueueService
 
     private function finish(int $queueId, string $queueStatus, string $apptStatus): bool
     {
-        $updated = $this->db->prepare(
-            "UPDATE queue_entries SET status=?, served_at=NOW() WHERE queue_id=? AND status IN ('waiting','called')"
-        );
-        $updated->execute([$queueStatus, $queueId]);
-        if ($updated->rowCount() === 0) return false;
+        $this->db->beginTransaction();
+        try {
+            $updated = $this->db->prepare(
+                "UPDATE queue_entries SET status=?, served_at=NOW() WHERE queue_id=? AND status IN ('waiting','called')"
+            );
+            $updated->execute([$queueStatus, $queueId]);
+            if ($updated->rowCount() === 0) {
+                $this->db->commit();
+                return false;
+            }
 
-        $this->db->prepare(
-            "UPDATE appointments SET status=? WHERE appointment_id=(SELECT appointment_id FROM queue_entries WHERE queue_id=?)"
-        )->execute([$apptStatus, $queueId]);
-        return true;
+            $this->db->prepare(
+                "UPDATE appointments SET status=? WHERE appointment_id=(SELECT appointment_id FROM queue_entries WHERE queue_id=?)"
+            )->execute([$apptStatus, $queueId]);
+            $this->db->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
     }
 
     private function sendPatientReportLink(int $queueId): bool
@@ -192,7 +219,7 @@ class QueueService
         );
         $insert->execute([(int)$patient['patient_id'], hash('sha256', $token), $expiresAt]);
 
-        $url = rtrim($this->publicUrl, '/') . '/staff/patient-report.php?token=' . rawurlencode($token);
+        $url = rtrim($this->publicUrl, '/') . '/staff/patient_report.php?token=' . rawurlencode($token);
         $message = "Clinic: your visit report is ready. Open and print/save as PDF within 7 days: $url";
         return $this->sms->send((int)$patient['patient_id'], $patient['phone'], 'report_link', $message, $queueId);
     }

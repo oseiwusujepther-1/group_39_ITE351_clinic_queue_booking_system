@@ -12,12 +12,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
         case 'served':
             $reportSent = $queue->markServed($qid);
+            if ($reportSent === null) {
+                flash('This queue entry is no longer active.', 'warning');
+                break;
+            }
             flash($reportSent
                 ? 'Marked as served. The patient report link is queued for SMS delivery.'
                 : 'Marked as served, but the report link SMS could not be queued.', $reportSent ? 'success' : 'warning');
             break;
-        case 'no_show':   $queue->markNoShow($qid); flash('Marked as no-show.', 'warning'); break;
-        case 'emergency': $queue->setEmergency($qid, true); flash('Moved to priority.', 'danger'); break;
+        case 'no_show':
+            flash($queue->markNoShow($qid) ? 'Marked as no-show.' : 'This queue entry is no longer active.', 'warning');
+            break;
+        case 'emergency':
+            flash($queue->setEmergency($qid, true) ? 'Moved to priority.' : 'This queue entry is no longer waiting or is already priority.', 'warning');
+            break;
     }
     redirect('/staff/dashboard.php');
 }
@@ -30,7 +38,7 @@ require __DIR__ . '/../partials/header.php';
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h3>Today's queue</h3>
   <div class="d-flex gap-2">
-    <a class="btn btn-outline-secondary" href="<?= BASE_URL ?>/staff/daily-report.php">Today's served report</a>
+    <a class="btn btn-outline-secondary" href="<?= BASE_URL ?>/staff/daily_report.php">Today's served report</a>
     <a class="btn btn-outline-success" href="<?= BASE_URL ?>/staff/manage.php">Manage records</a>
     <form method="post"><?= csrf_field() ?>
       <button name="action" value="call_next" class="btn btn-success btn-lg">Call next patient</button>
