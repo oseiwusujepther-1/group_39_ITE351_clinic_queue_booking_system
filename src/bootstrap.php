@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 require __DIR__ . '/Database.php';
 require __DIR__ . '/helpers.php';
-require __DIR__ . '/QueueService.php';
+require __DIR__ . '/Queueservice.php';
+require __DIR__ . '/AppointmentCapacity.php';
 require __DIR__ . '/SmsService.php';
 
 $config = require __DIR__ . '/../config/config.php';
