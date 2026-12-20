@@ -90,6 +90,34 @@ See the [process model document](docs/02-process-model/process-model.md).
 | docs/03-requirements | SRS, requirements, elicitation notes |
 | docs/04-uml | UML diagrams, including the system overview architecture diagram |
 
+## User guide
+
+Open the clinic's website in a browser. Ask clinic staff for its address if needed.
+
+### Patients: book and check in
+
+1. Select **Register**, enter your name, a 10-digit phone number starting with `0`, and a password of at least six characters. Location and Ghana Card number are optional. Select **Register**. If you already have an account, choose **Patient login** and enter your phone and password.
+2. On **My appointments**, select **Book appointment**. Choose a service, date and time slot, optionally enter a reason, then select **Book**. Patients can book from today up to seven days ahead. If the service is full, choose another date or service.
+3. Check **My appointments** for the booking. While it is still booked, use **Edit** to change it or **Cancel** to cancel it. A booking can succeed even if its confirmation SMS cannot be queued; check the message on screen.
+4. On the appointment date, select **Check in** when you arrive. The appointment shows your queue number, number of people ahead and an estimated wait while you are waiting. Alternatively, ask staff to check you in.
+5. Select **Live queue** to see numbers waiting and being served. The page refreshes automatically. Priority patients may be called before others.
+
+### Staff: appointments and queue
+
+1. Select **Staff** and log in with your staff username and password. Receptionists, nurses and admins can use the staff dashboard and manage patient, appointment and queue records.
+2. To book for a patient, select **Manage records** on the staff dashboard, then **Appointments**. Choose the patient, service, date and time, add an optional reason and select **Create**. Use **Edit** or **Cancel** on a booked appointment when necessary.
+3. To check in a patient with a booking for today, select **Manage records** → **Queue**, choose the appointment under **Check in a booked appointment for today**, and select **Check in**.
+4. On the staff dashboard, select **Call next patient**. In **Currently with staff**, select **Served** after the visit or **No-show** if the patient is absent. In **Waiting**, use **Priority** when appropriate or **No-show** for an absent patient. The dashboard refreshes automatically.
+
+### Staff: view reports
+
+Sign in as a receptionist, nurse or admin. In the addresses below, replace `<clinic URL>` with the website address, without a trailing slash. The dashboard's **Today's served report** and the patient list's **Report** links currently use incorrect filenames, so open these addresses directly:
+
+- **Daily served report:** open `<clinic URL>/staff/daily_report.php`. It shows patients marked served today. To see another day, choose a **Report date** and select **View**. Use **Print A4 report** to print it.
+- **Patient report:** select **Manage records** → **Patients** and note the patient's ID. Open `<clinic URL>/staff/patient_report.php?id=ID`, replacing `ID` with that number. The report shows the patient's details and appointment and queue history. Select **Print / Save as PDF** if needed.
+
+Reports contain confidential patient information. Share and store printed or saved copies securely.
+
 ## How to run
 1. Clone the repository on a host with PHP 8.1 or newer.
 2. Install PHP extensions `pdo_mysql`, `curl`, and `fileinfo`.
